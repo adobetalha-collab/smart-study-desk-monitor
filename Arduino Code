@@ -1,0 +1,63 @@
+#include <DHT.h>
+
+const int LDR_PIN = A0;
+const int DHT_PIN = 2;
+const int LED_PIN = 8;
+
+#define DHTTYPE DHT11
+DHT dht(DHT_PIN, DHTTYPE);
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED_PIN, OUTPUT);
+  dht.begin();
+}
+
+void loop() {
+  int rawLight = readLightRaw();
+  float lightPct = convertLightToPercent(rawLight);
+  float tempC = readTemperature();
+
+  // Only send valid numbers (ignores occasional DHT11 startup glitches)
+  if (!isnan(tempC)) {
+    updateAlertLED(lightPct, tempC);
+    sendJsonPacket(rawLight, lightPct, tempC);
+  }
+
+  delay(1500); // DHT11 requires at least 1.5s between readings
+}
+
+// Reads raw 0-1023 analog value from the photoresistor
+int readLightRaw() {
+  return analogRead(LDR_PIN);
+}
+
+// Converts raw 0-1023 value into 0-100% brightness (inverted for pull-up LDR wiring)
+float convertLightToPercent(int rawValue) {
+  return ((1023 - rawValue) / 1023.0) * 100.0;
+}
+
+// Reads temperature in Celsius from DHT11
+float readTemperature() {
+  return dht.readTemperature();
+}
+
+// Turns on warning LED if desk is too dark (<30%) or too warm (>27°C)
+void updateAlertLED(float light, float temp) {
+  if (light < 30.0 || temp > 27.0) {
+    digitalWrite(LED_PIN, HIGH);
+  } else {
+    digitalWrite(LED_PIN, LOW);
+  }
+}
+
+// Prints a single JSON line over USB serial for Node-RED
+void sendJsonPacket(int rawL, float pctL, float temp) {
+  Serial.print("{\"rawLight\":");
+  Serial.print(rawL);
+  Serial.print(",\"lightPct\":");
+  Serial.print(pctL, 1);
+  Serial.print(",\"temp\":");
+  Serial.print(temp, 1);
+  Serial.println("}");
+} 
