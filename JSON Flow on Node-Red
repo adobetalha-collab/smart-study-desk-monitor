@@ -1,0 +1,303 @@
+     "id": "serial_in_node",
+        "type": "serial in",
+        "z": "ab8b295a601dd484",
+        "name": "Arduino UNO (COM4)",
+        "serial": "serial_config_com4",
+        "x": 120,
+        "y": 180,
+        "wires": [
+            [
+                "validate_json_fn"
+            ]
+        ]
+    },
+    {
+        "id": "validate_json_fn",
+        "type": "function",
+        "z": "ab8b295a601dd484",
+        "name": "Validate & Parse JSON",
+        "func": "try {\n    let data = JSON.parse(msg.payload);\n    if (typeof data.rawLight !== \"number\" || typeof data.lightPct !== \"number\" || typeof data.temp !== \"number\") {\n        return null;\n    }\n    msg.payload = data;\n    return msg;\n} catch (e) {\n    // Ignore corrupted/partial serial lines\n    return null;\n}",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 180,
+        "wires": [
+            [
+                "light_gauge",
+                "raw_text_node",
+                "extract_temp_change",
+                "stats_fn",
+                "dark_switch"
+            ]
+        ]
+    },
+    {
+        "id": "light_gauge",
+        "type": "ui_gauge",
+        "z": "ab8b295a601dd484",
+        "name": "Desk Brightness Gauge",
+        "group": "ui_group_monitor",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "gtype": "gage",
+        "title": "Desk Brightness",
+        "label": "%",
+        "format": "{{msg.payload.lightPct}}",
+        "min": 0,
+        "max": "100",
+        "colors": [
+            "#ca3838",
+            "#e6e600",
+            "#00b500"
+        ],
+        "seg1": "30",
+        "seg2": "60",
+        "x": 630,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "raw_text_node",
+        "type": "ui_text",
+        "z": "ab8b295a601dd484",
+        "group": "ui_group_monitor",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "name": "Raw ADC & Conversion",
+        "label": "Raw Light Sensor (0-1023)",
+        "format": "{{msg.payload.rawLight}} → {{msg.payload.lightPct}}% (Formula: (1023 - raw) / 1023 × 100)",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": "",
+        "color": "#000000",
+        "x": 630,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "extract_temp_change",
+        "type": "change",
+        "z": "ab8b295a601dd484",
+        "name": "Get Temp",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "payload.temp",
+                "tot": "msg"
+            }
+        ],
+        "x": 590,
+        "y": 180,
+        "wires": [
+            [
+                "temp_chart"
+            ]
+        ]
+    },
+    {
+        "id": "temp_chart",
+        "type": "ui_chart",
+        "z": "ab8b295a601dd484",
+        "name": "Temp History Chart",
+        "group": "ui_group_monitor",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "label": "Room Temperature History (°C)",
+        "chartType": "line",
+        "legend": "false",
+        "xformat": "HH:mm:ss",
+        "interpolate": "linear",
+        "nodata": "Waiting for sensor...",
+        "dot": false,
+        "ymin": "10",
+        "ymax": "40",
+        "removeOlder": "5",
+        "removeOlderPoints": "",
+        "removeOlderUnit": "60",
+        "cutout": 0,
+        "useOneColor": false,
+        "colors": [
+            "#1f77b4"
+        ],
+        "outputs": 1,
+        "x": 790,
+        "y": 180,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "stats_fn",
+        "type": "function",
+        "z": "ab8b295a601dd484",
+        "name": "Rolling Avg & Max (Last 10)",
+        "func": "let history = context.get(\"tempHistory\") || [];\nhistory.push(msg.payload.temp);\nif (history.length > 10) history.shift();\ncontext.set(\"tempHistory\", history);\n\nlet avg = (history.reduce((a, b) => a + b, 0) / history.length).toFixed(1);\nlet max = Math.max(...history).toFixed(1);\n\nreturn [\n    { payload: avg + \" °C\" },\n    { payload: max + \" °C\" }\n];",
+        "outputs": 2,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 260,
+        "wires": [
+            [
+                "avg_temp_text"
+            ],
+            [
+                "max_temp_text"
+            ]
+        ]
+    },
+    {
+        "id": "avg_temp_text",
+        "type": "ui_text",
+        "z": "ab8b295a601dd484",
+        "group": "ui_group_monitor",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "name": "Avg Temp",
+        "label": "Average Temp (Last 10 readings)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "x": 890,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "max_temp_text",
+        "type": "ui_text",
+        "z": "ab8b295a601dd484",
+        "group": "ui_group_monitor",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "name": "Max Temp",
+        "label": "Maximum Temp (Last 10 readings)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "x": 890,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "dark_switch",
+        "type": "switch",
+        "z": "ab8b295a601dd484",
+        "name": "Light < 30%?",
+        "property": "payload.lightPct",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "lt",
+                "v": "30",
+                "vt": "num"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 600,
+        "y": 340,
+        "wires": [
+            [
+                "alert_msg_change"
+            ]
+        ]
+    },
+    {
+        "id": "alert_msg_change",
+        "type": "change",
+        "z": "ab8b295a601dd484",
+        "name": "Alert Text",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "Warning: Desk is too dark (<30%)! Turn on a lamp.",
+                "tot": "str"
+            }
+        ],
+        "x": 770,
+        "y": 340,
+        "wires": [
+            [
+                "ui_notify_node"
+            ]
+        ]
+    },
+    {
+        "id": "ui_notify_node",
+        "type": "ui_toast",
+        "z": "ab8b295a601dd484",
+        "position": "top right",
+        "displayTime": "3",
+        "highlight": "#ca3838",
+        "sendall": true,
+        "outputs": 0,
+        "ok": "OK",
+        "cancel": "",
+        "raw": false,
+        "topic": "Study Comfort Alert",
+        "name": "Dashboard Alert",
+        "x": 950,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "serial_config_com4",
+        "type": "serial-port",
+        "serialport": "COM4",
+        "serialbaud": "9600",
+        "databits": "8",
+        "parity": "none",
+        "stopbits": "1",
+        "waitfor": "",
+        "dtr": "none",
+        "rts": "none",
+        "cts": "none",
+        "dsr": "none",
+        "newline": "\\n",
+        "bin": "false",
+        "out": "char",
+        "addchar": "",
+        "responsetimeout": "10000"
+    },
+    {
+        "id": "ui_group_monitor",
+        "type": "ui_group",
+        "name": "Study Desk Comfort Monitor",
+        "tab": "ui_tab_main",
+        "order": 1,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "ui_tab_main",
+        "type": "ui_tab",
+        "name": "Smart Study Assistant",
+        "icon": "dashboard",
+        "order": 1
+    },
+    {
+        "id": "2fdee979740f647d",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-node-serialport": "2.1.1",
+            "node-red-dashboard": "3.6.6"
+        }
+    }
+]
